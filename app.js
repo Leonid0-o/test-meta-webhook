@@ -1,37 +1,91 @@
-// Import Express.js
 const express = require('express');
 
-// Create an Express app
 const app = express();
-
-// Middleware to parse JSON bodies
 app.use(express.json());
 
-// Set port and verify_token
 const port = process.env.PORT || 3000;
-const verifyToken = process.env.VERIFY_TOKEN;
+const targetUrl = process.env.TARGET_URL;
+const basicLogin = process.env.BASIC_AUTH_LOGIN;
+const basicPassword = process.env.BASIC_AUTH_PASSWORD;
 
-// Route for GET requests
-app.get('/', (req, res) => {
-  const { 'hub.mode': mode, 'hub.challenge': challenge, 'hub.verify_token': token } = req.query;
+const missing = [];
+if (!targetUrl) missing.push('TARGET_URL');
+if (!basicLogin) missing.push('BASIC_AUTH_LOGIN');
+if (!basicPassword) missing.push('BASIC_AUTH_PASSWORD');
 
-  if (mode === 'subscribe' && token === verifyToken) {
-    console.log('WEBHOOK VERIFIED');
-    res.status(200).send(challenge);
-  } else {
-    res.status(403).end();
+if (missing.length) {
+  console.error(`Missing required env variables: ${missing.join(', ')}`);
+  process.exit(1);
+}
+
+const authHeader = 'Basic ' + Buffer.from(`${basicLogin}:${basicPassword}`).toString('base64');
+
+async function proxyRequest(method, body, query) {
+  let url = targetUrl;
+  if (query && Object.keys(query).length) {
+    const params = new URLSearchParams(query).toString();
+    url += (url.includes('?') ? '&' : '?') + params;
+  }
+
+  const options = {
+    method,
+    headers: {
+      'Authorization': authHeader,
+      'Content-Type': 'application/json',
+    },
+  };
+  if (body) {
+    options.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(url, options);
+  const text = await response.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {}
+
+  return { status: response.status, body: json || text };
+}
+
+app.get('/', async (req, res) => {
+  const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+  console.log(`\n${timestamp} GET /`);
+  console.log(`Query: ${JSON.stringify(req.query)}`);
+
+  try {
+    const result = await proxyRequest('GET', null, req.query);
+    console.log(`Target response: ${result.status}`);
+    console.log(JSON.stringify(result.body, null, 2));
+
+    res.status(result.status).send(typeof result.body === 'string' ? result.body : JSON.stringify(result.body));
+  } catch (err) {
+    console.error('Proxy error:', err.message);
+    res.status(502).end();
   }
 });
 
-// Route for POST requests
-app.post('/', (req, res) => {
+app.post('/', async (req, res) => {
   const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
-  console.log(`\n\nWebhook received ${timestamp}\n`);
+
+  console.log(`\n${timestamp} POST /`);
+  console.log('Request body:');
   console.log(JSON.stringify(req.body, null, 2));
-  res.status(200).end();
+
+  try {
+    const result = await proxyRequest('POST', req.body);
+    console.log(`Target response: ${result.status}`);
+    console.log(JSON.stringify(result.body, null, 2));
+
+    res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('Proxy error:', err.message);
+    res.status(502).end();
+  }
 });
 
-// Start the server
 app.listen(port, () => {
-  console.log(`\nListening on port ${port}\n`);
+  console.log(`\nListening on port ${port}`);
+  console.log(`Proxying to: ${targetUrl}\n`);
 });
