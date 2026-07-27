@@ -89,7 +89,7 @@ app.post('/', async (req, res) => {
   }
 });
 
-app.get('/whatsapp/*', async (req, res) => {
+app.get(/^\/whatsapp(\/.*)?$/, async (req, res) => {
   const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
   const suffix = req.originalUrl.replace(/^\/whatsapp/, '');
   const url = whatsappGetUrl.replace(/\/+$/, '') + suffix;
@@ -120,7 +120,7 @@ app.get('/whatsapp/*', async (req, res) => {
   }
 });
 
-app.post('/whatsapp/*', async (req, res) => {
+app.post(/^\/whatsapp(\/.*)?$/, async (req, res) => {
   const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
   const suffix = req.originalUrl.replace(/^\/whatsapp/, '');
   const url = whatsappPostUrl.replace(/\/+$/, '') + suffix;
