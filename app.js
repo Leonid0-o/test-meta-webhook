@@ -99,8 +99,9 @@ app.get(/^\/whatsapp(\/.*)?$/, async (req, res) => {
   console.log(`Forwarding to: ${url}`);
 
   try {
-    const forwardHeaders = { ...req.headers };
-    delete forwardHeaders.host;
+    const forwardHeaders = {};
+    if (req.headers.authorization) forwardHeaders.authorization = req.headers.authorization;
+    if (req.headers['content-type']) forwardHeaders['content-type'] = req.headers['content-type'];
     console.log('Forward headers:', JSON.stringify(forwardHeaders, null, 2));
 
     const response = await fetch(url, {
@@ -132,8 +133,9 @@ app.post(/^\/whatsapp(\/.*)?$/, async (req, res) => {
   console.log(`Forwarding to: ${url}`);
 
   try {
-    const forwardHeaders = { ...req.headers };
-    delete forwardHeaders.host;
+    const forwardHeaders = {};
+    if (req.headers.authorization) forwardHeaders.authorization = req.headers.authorization;
+    if (req.headers['content-type']) forwardHeaders['content-type'] = req.headers['content-type'];
     console.log('Forward headers:', JSON.stringify(forwardHeaders, null, 2));
     console.log('Forward body:', JSON.stringify(req.body));
 
