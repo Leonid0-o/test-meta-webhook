@@ -7,11 +7,15 @@ const port = process.env.PORT || 3000;
 const targetUrl = process.env.TARGET_URL;
 const basicLogin = process.env.BASIC_AUTH_LOGIN;
 const basicPassword = process.env.BASIC_AUTH_PASSWORD;
+const whatsappGetUrl = process.env.WHATSAPP_GET_URL;
+const whatsappPostUrl = process.env.WHATSAPP_POST_URL;
 
 const missing = [];
 if (!targetUrl) missing.push('TARGET_URL');
 if (!basicLogin) missing.push('BASIC_AUTH_LOGIN');
 if (!basicPassword) missing.push('BASIC_AUTH_PASSWORD');
+if (!whatsappGetUrl) missing.push('WHATSAPP_GET_URL');
+if (!whatsappPostUrl) missing.push('WHATSAPP_POST_URL');
 
 if (missing.length) {
   console.error(`Missing required env variables: ${missing.join(', ')}`);
@@ -79,6 +83,72 @@ app.post('/', async (req, res) => {
     console.log(JSON.stringify(result.body, null, 2));
 
     res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('Proxy error:', err.message);
+    res.status(502).end();
+  }
+});
+
+app.get('/whatsapp/*', async (req, res) => {
+  const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const suffix = req.originalUrl.replace(/^\/whatsapp/, '');
+  const url = whatsappGetUrl.replace(/\/+$/, '') + suffix;
+
+  console.log(`\n${timestamp} GET /whatsapp${suffix}`);
+  console.log('Headers:', JSON.stringify(req.headers, null, 2));
+  console.log(`Forwarding to: ${url}`);
+
+  try {
+    const forwardHeaders = { ...req.headers };
+    delete forwardHeaders.host;
+    console.log('Forward headers:', JSON.stringify(forwardHeaders, null, 2));
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: forwardHeaders,
+    });
+
+    const text = await response.text();
+
+    console.log(`WhatsApp response: ${response.status}`);
+    console.log(text.slice(0, 500));
+
+    res.status(response.status).send(text);
+  } catch (err) {
+    console.error('Proxy error:', err.message);
+    res.status(502).end();
+  }
+});
+
+app.post('/whatsapp/*', async (req, res) => {
+  const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const suffix = req.originalUrl.replace(/^\/whatsapp/, '');
+  const url = whatsappPostUrl.replace(/\/+$/, '') + suffix;
+
+  console.log(`\n${timestamp} POST /whatsapp${suffix}`);
+  console.log('Request body:');
+  console.log(JSON.stringify(req.body, null, 2));
+  console.log('Headers:', JSON.stringify(req.headers, null, 2));
+  console.log(`Forwarding to: ${url}`);
+
+  try {
+    const forwardHeaders = { ...req.headers };
+    delete forwardHeaders.host;
+    console.log('Forward headers:', JSON.stringify(forwardHeaders, null, 2));
+    console.log('Forward body:', JSON.stringify(req.body));
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: forwardHeaders,
+      body: JSON.stringify(req.body),
+    });
+
+    const text = await response.text();
+
+    console.log(`WhatsApp response: ${response.status}`);
+    console.log(text.slice(0, 500));
+
+    res.status(response.status).send(text);
   } catch (err) {
     console.error('Proxy error:', err.message);
     res.status(502).end();
