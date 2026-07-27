@@ -114,7 +114,9 @@ app.get(/^\/whatsapp(\/.*)?$/, async (req, res) => {
     console.log(`WhatsApp response: ${response.status}`);
     console.log(text.slice(0, 500));
 
-    res.status(response.status).send(text);
+    res.status(response.status)
+       .set('content-type', response.headers.get('content-type') || 'text/plain')
+       .send(text);
   } catch (err) {
     console.error('Proxy error:', err.message);
     res.status(502).end();
@@ -150,7 +152,9 @@ app.post(/^\/whatsapp(\/.*)?$/, async (req, res) => {
     console.log(`WhatsApp response: ${response.status}`);
     console.log(text.slice(0, 500));
 
-    res.status(response.status).send(text);
+    res.status(response.status)
+       .set('content-type', response.headers.get('content-type') || 'text/plain')
+       .send(text);
   } catch (err) {
     console.error('Proxy error:', err.message);
     res.status(502).end();
