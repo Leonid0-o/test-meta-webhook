@@ -53,6 +53,14 @@ async function proxyRequest(method, body, query) {
 }
 
 app.get('/', async (req, res) => {
+  res.status(200).end();
+});
+
+app.post('/', async (req, res) => {
+  res.status(200).end();
+});
+
+app.get('/api', async (req, res) => {
   const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
   console.log(`\n${timestamp} GET /`);
@@ -70,7 +78,7 @@ app.get('/', async (req, res) => {
   }
 });
 
-app.post('/', async (req, res) => {
+app.post('/api', async (req, res) => {
   const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
   console.log(`\n${timestamp} POST /`);
